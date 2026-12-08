@@ -21,8 +21,6 @@ import app.iduanju.IdjApp
 import app.iduanju.core.plugin.PluginManifest
 import app.iduanju.core.plugin.PluginSubscription
 import app.iduanju.plugin.PluginStore
-import app.iduanju.ui.player.PlayerPrefs
-import app.iduanju.ui.player.speedText
 import app.iduanju.ui.theme.IdjThemeColors
 import app.iduanju.ui.tv.TvRoutes
 import app.iduanju.ui.tv.components.LocalTvOverlayHost
@@ -43,8 +41,6 @@ import app.iduanju.ui.tv.theme.TvDimens
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import androidx.compose.ui.platform.LocalContext
-
 private const val ASIDE_WIDTH_DP = 240
 private const val VERSION_PREFIX = "v"
 private val KIND_ORDER = listOf("短剧", "长视频", "采集站", "小说", "漫画", "音乐")
@@ -80,16 +76,13 @@ private fun SourcesMain(
 ) {
     val toast = LocalTvToast.current
     val host = LocalTvOverlayHost.current
-    val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
-    val speed = remember { mutableStateOf(PlayerPrefs.getSpeed(ctx)) }
-    val autoNext = remember { mutableStateOf(PlayerPrefs.getAutoNext(ctx)) }
     val onInstall: (String) -> Unit = { url -> scope.launch { install(url, host, scope, toast) } }
     Column(modifier, verticalArrangement = Arrangement.spacedBy(TvDimens.spaceXl)) {
         pluginGroups(plugins).forEach { (kind, list) -> KindGroup(kind, list, updates, toast) }
         if (subscriptions.isNotEmpty()) SubscriptionsSection(subscriptions, host, scope, toast)
         AddSection(host, onInstall)
-        PlaybackSection(speed, autoNext, ctx, host, toast)
+        TvSourceSettings()
     }
 }
 
@@ -323,29 +316,3 @@ private fun AddSection(host: app.iduanju.ui.tv.components.TvOverlayHost, onInsta
     }
 }
 
-/** 播放设置：默认倍速（菜单）与自动连播（行内开关）。 */
-@Composable
-private fun PlaybackSection(speed: androidx.compose.runtime.MutableState<Float>, autoNext: androidx.compose.runtime.MutableState<Boolean>, ctx: android.content.Context, host: app.iduanju.ui.tv.components.TvOverlayHost, toast: app.iduanju.ui.tv.focus.TvToast) {
-    Column {
-        TvGroupHeader("播放设置")
-        TvListGroup {
-            TvListRow("sources:speed", "默认倍速", { openSpeedMenu(host, speed, ctx) }, icon = TvIcon.Speed, trailing = { ValueTrailing(speedText(speed.value)) })
-            TvListRow("sources:autonext", "自动连播", { autoNext.value = !autoNext.value; PlayerPrefs.setAutoNext(ctx, autoNext.value); toast.show(if (autoNext.value) "已开启自动连播" else "已关闭自动连播") },
-                icon = TvIcon.SkipNext, subtitle = "播完自动进入下一集", trailing = { TvToggleSwitch(autoNext.value) })
-        }
-    }
-}
-
-private fun openSpeedMenu(host: app.iduanju.ui.tv.components.TvOverlayHost, speed: androidx.compose.runtime.MutableState<Float>, ctx: android.content.Context) {
-    host.menu("默认倍速", "选 1.0× 即恢复原速", app.iduanju.ui.tv.player.PLAYER_SPEEDS.map { s ->
-        TvMenuOption("speed:$s", speedText(s), isSelected = s == speed.value) { speed.value = s; PlayerPrefs.setSpeed(ctx, s) }
-    })
-}
-
-@Composable
-private fun ValueTrailing(text: String) {
-    Row(horizontalArrangement = Arrangement.spacedBy(TvDimens.spaceMd), verticalAlignment = Alignment.CenterVertically) {
-        Text(text, color = IdjThemeColors.secondary, fontSize = TvDimens.textMeta)
-        TvIconView(TvIcon.ChevronRight, tint = IdjThemeColors.secondary)
-    }
-}

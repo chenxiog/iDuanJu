@@ -13,12 +13,16 @@ object TvRoutes {
     const val FAVORITES = "favorites"
     const val SOURCES = "sources"
     const val SYNC = "sync"
+    const val CONTENT_FILTER = "content-filter"
+    const val LICENSES = "licenses"
+    const val TVBOX = "tv-tvbox"
+    const val TVBOX_CONFIG = "tv-tvbox-config"
     const val COLLECTION = "collection/{title}/{ids}"
     /** 与 ui/Routes.kt 的 detail / player 字符串格式一致。 */
     const val DETAIL = "detail/{sid}"
     const val PLAYER = "player/{sid}/{ep}"
 
-    val TABS = listOf(HOME, SEARCH, DISCOVER, MINE)
+    val TABS = listOf(HOME, SEARCH, DISCOVER, TVBOX, MINE)
 
     /** 首页货架「全部」的通用网格页。 */
     fun collection(title: String, ids: List<String>): String =

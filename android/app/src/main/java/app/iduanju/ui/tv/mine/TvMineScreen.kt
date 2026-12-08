@@ -161,12 +161,18 @@ private class MineActions(
     val onHistory: () -> Unit,
     val onFavorites: () -> Unit,
     val onSources: () -> Unit,
+    val onFilter: () -> Unit,
+    val onLicenses: () -> Unit,
     val onUpdate: () -> Unit,
     val onUpdateMirror: () -> Unit,
     val onSwitchMobile: () -> Unit,
     val onWebdav: () -> Unit,
+    val onReload: () -> Unit,
+    val onClearCovers: () -> Unit,
+    val onClearPlayback: () -> Unit,
 )
 
+@OptIn(coil.annotation.ExperimentalCoilApi::class)
 @Composable
 private fun mineActions(navigate: (String) -> Unit, scope: kotlinx.coroutines.CoroutineScope, toast: app.iduanju.ui.tv.focus.TvToast): MineActions {
     val ctx = androidx.compose.ui.platform.LocalContext.current
@@ -191,10 +197,30 @@ private fun mineActions(navigate: (String) -> Unit, scope: kotlinx.coroutines.Co
         onHistory = { navigate(TvRoutes.HISTORY) },
         onFavorites = { navigate(TvRoutes.FAVORITES) },
         onSources = { navigate(TvRoutes.SOURCES) },
+        onFilter = { navigate(TvRoutes.CONTENT_FILTER) },
+        onLicenses = { navigate(TvRoutes.LICENSES) },
         onUpdate = onUpdate,
         onUpdateMirror = onUpdateMirror,
         onSwitchMobile = { app.iduanju.ui.tv.TvModePrefs.switchToMobileUi(ctx) },
         onWebdav = { navigate(TvRoutes.SYNC) },
+        onReload = {
+            scope.launch {
+                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { IdjApp.instance.plugins.reloadFromDisk() }
+                toast.show("已重载所有插件运行时")
+            }
+        },
+        onClearCovers = {
+            scope.launch {
+                val loader = coil.Coil.imageLoader(ctx)
+                loader.memoryCache?.clear()
+                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { loader.diskCache?.clear() }
+                toast.show("封面缓存已清空")
+            }
+        },
+        onClearPlayback = {
+            scope.launch(kotlinx.coroutines.Dispatchers.IO) { java.io.File(ctx.cacheDir, "hg-play").deleteRecursively() }
+            toast.show("播放缓存已清空")
+        },
     )
 }
 
@@ -207,7 +233,10 @@ private fun MineGroups(actions: MineActions, backup: MineBackupActions) {
             LibraryGroup(lib, actions)
             SourcesUpdateGroup(actions)
         }
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(TvDimens.spaceLg)) { BackupGroup(actions, backup) }
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(TvDimens.spaceLg)) {
+            MaintenanceGroup(actions)
+            BackupGroup(actions, backup)
+        }
     }
 }
 
@@ -223,9 +252,20 @@ private fun LibraryGroup(lib: app.iduanju.data.LibraryStore, actions: MineAction
 private fun SourcesUpdateGroup(actions: MineActions) {
     MineGroup("片源与更新") {
         TvListRow("mine:row:sources", "片源管理", actions.onSources, icon = TvIcon.Extension, subtitle = "开关片源、扫码或输入网址添加订阅", trailing = { CountTrailing(IdjApp.instance.plugins.plugins.size, suffix = " 个片源") })
+        TvListRow("mine:row:filter", "内容过滤词表", actions.onFilter, icon = TvIcon.Filter, subtitle = "自维护未成年人与非自愿题材词表，保存后立即生效", trailing = { TextTrailing(if (IdjApp.instance.contentFilter.isDefault) "默认" else "已自定义") })
+        TvListRow("mine:row:licenses", "开源许可", actions.onLicenses, icon = TvIcon.File)
         TvListRow("mine:row:update", "检查更新", actions.onUpdate, icon = TvIcon.Refresh, subtitle = "当前版本", trailing = { TextTrailing(BuildConfig.VERSION_NAME) })
         TvListRow("mine:row:update-mirror", "更新加速镜像", actions.onUpdateMirror, icon = TvIcon.CloudUpload, subtitle = "国内更新可填 https://gh-proxy.com/（强制 SHA-256 校验）", trailing = { TextTrailing(IdjApp.instance.updater.mirrorLabel) })
         TvListRow("mine:row:mobile-ui", "切换为触屏手机界面", actions.onSwitchMobile, icon = TvIcon.Grid, subtitle = "返回常规竖屏触控模式")
+    }
+}
+
+@Composable
+private fun MaintenanceGroup(actions: MineActions) {
+    MineGroup("维护") {
+        TvListRow("mine:row:reload", "重载插件运行时", actions.onReload, icon = TvIcon.Refresh)
+        TvListRow("mine:row:clear-covers", "清空封面缓存", actions.onClearCovers, icon = TvIcon.Delete)
+        TvListRow("mine:row:clear-playback", "清空播放缓存", actions.onClearPlayback, icon = TvIcon.Delete)
     }
 }
 

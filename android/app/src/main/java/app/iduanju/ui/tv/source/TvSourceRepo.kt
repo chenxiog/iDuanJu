@@ -1,7 +1,9 @@
 package app.iduanju.ui.tv.source
 
 import app.iduanju.core.cms.CMSCategory
+import app.iduanju.core.cms.MacCMS
 import app.iduanju.core.hongguo.HGActorRankPage
+import app.iduanju.core.tvbox.TVBoxId
 import app.iduanju.core.hongguo.HGPage
 import app.iduanju.core.hongguo.HGPanel
 import app.iduanju.core.hongguo.HGSeries
@@ -101,14 +103,26 @@ object TvSourceRepo {
     internal fun actorSources(): List<TvSource> = enabled().filter { it.supportsActorRank }
 
     fun enabled(): List<TvSource> {
-        val real = IdjApp.instance.plugins.videoPlugins(IdjApp.instance.cms.adultUnlocked)
+        val app = IdjApp.instance
+        val plugins = app.plugins.videoPlugins(app.cms.adultUnlocked)
             .filter { it.enabled && (it.type == "video" || it.type == "shortdrama") }
             .map { PluginTvSource(it) }
+        val cms = if (!app.settings.enableCMS) emptyList() else app.cms.visibleSites
+            .filterNot { it.origin.equals("TVBox", ignoreCase = true) || it.origin.startsWith("TVBox") }
+            .map { CmsTvSource(it) }
+        val real = plugins + cms
         return real.ifEmpty { fixtureLoader?.invoke().orEmpty() }
     }
 
     /** 片源前缀是否对应某已启用片源下的剧。 */
     fun isShowVisible(sid: String): Boolean {
+        val app = IdjApp.instance
+        MacCMS.parseSid(sid)?.let { (key, _) ->
+            return app.settings.enableCMS && app.cms.visibleSites.any {
+                it.key == key && !it.origin.equals("TVBox", ignoreCase = true) && !it.origin.startsWith("TVBox")
+            }
+        }
+        if (TVBoxId.isTVBox(sid)) return app.settings.showTVBoxTab
         val pid = PluginVideo.pluginId(sid)
         return pid == null || enabled().any { it.id == pid }
     }
