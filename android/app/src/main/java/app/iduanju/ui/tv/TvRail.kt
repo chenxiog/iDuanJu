@@ -36,6 +36,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import app.iduanju.IdjApp
 import app.iduanju.ui.theme.IdjThemeColors
 import app.iduanju.ui.tv.components.TvIcon
 import app.iduanju.ui.tv.components.TvIconView
@@ -53,12 +54,17 @@ private const val RAIL_FOCUS_WAIT_MS = 1_000L
 
 private data class RailTab(val route: String, val label: String, val icon: TvIcon)
 
-private val RailTabs = listOf(
-    RailTab(TvRoutes.SEARCH, "搜索", TvIcon.Search),
-    RailTab(TvRoutes.HOME, "首页", TvIcon.Home),
-    RailTab(TvRoutes.DISCOVER, "找剧", TvIcon.Grid),
-    RailTab(TvRoutes.MINE, "我的", TvIcon.Person),
-)
+@Composable
+private fun railTabs(): List<RailTab> {
+    val showTvBox = IdjApp.instance.settings.showTVBoxTab
+    return buildList {
+        add(RailTab(TvRoutes.SEARCH, "搜索", TvIcon.Search))
+        add(RailTab(TvRoutes.HOME, "首页", TvIcon.Home))
+        add(RailTab(TvRoutes.DISCOVER, "找剧", TvIcon.Grid))
+        if (showTvBox) add(RailTab(TvRoutes.TVBOX, "TVBox", TvIcon.Movie))
+        add(RailTab(TvRoutes.MINE, "我的", TvIcon.Person))
+    }
+}
 
 /**
  * 左侧导航栏（原型 js/ui/rail.js）：搜索 / 首页 / 找剧 / 我的。
@@ -117,7 +123,7 @@ private fun RailBody(currentTab: String, onSelect: (String) -> Unit) {
             Text("i", color = c.onAccent, fontSize = TvDimens.textTitle, fontWeight = FontWeight.ExtraBold, fontStyle = FontStyle.Italic)
         }
         Column(verticalArrangement = Arrangement.spacedBy(TvDimens.spaceXs)) {
-            RailTabs.forEach { tab -> RailItem(tab, isCurrent = tab.route == currentTab, onSelect = onSelect) }
+            railTabs().forEach { tab -> RailItem(tab, isCurrent = tab.route == currentTab, onSelect = onSelect) }
         }
     }
 }

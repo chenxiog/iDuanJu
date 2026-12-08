@@ -77,7 +77,6 @@ private fun HomeBody(context: TvHomeContext, state: TvHomeState, picks: List<HGS
         }
         host.menu(title = "频道", subtitle = "选择首页片源", options = options)
     }
-    if (page.isUnsupported) HomeUnsupportedPage(page.label)
     HomeBoardRow(context, state, sourceKey, hasHero = picks.isNotEmpty())
     val tab = context.tab
     if (tab?.isActorRank == true) {

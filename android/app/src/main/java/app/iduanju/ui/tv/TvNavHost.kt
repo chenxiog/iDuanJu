@@ -15,9 +15,13 @@ import app.iduanju.ui.tv.detail.TvDetailScreen
 import app.iduanju.ui.tv.discover.TvDiscoverScreen
 import app.iduanju.ui.tv.home.TvHomeScreen
 import app.iduanju.ui.tv.mine.TvCollectionScreen
+import app.iduanju.ui.tv.mine.TvContentFilterScreen
 import app.iduanju.ui.tv.mine.TvFavoritesScreen
 import app.iduanju.ui.tv.mine.TvHistoryScreen
+import app.iduanju.ui.tv.mine.TvLicensesScreen
 import app.iduanju.ui.tv.mine.TvMineScreen
+import app.iduanju.ui.tv.tvbox.TvTvBoxConfigScreen
+import app.iduanju.ui.tv.tvbox.TvTvBoxScreen
 import app.iduanju.ui.tv.player.TvPlayerScreen
 import app.iduanju.ui.tv.search.TvSearchScreen
 import app.iduanju.ui.tv.sources.TvSourcesScreen
@@ -49,6 +53,10 @@ fun TvNavHost(nav: NavHostController, modifier: Modifier = Modifier) {
         composable(TvRoutes.SEARCH) { TvSearchScreen() }
         composable(TvRoutes.DISCOVER) { TvDiscoverScreen() }
         composable(TvRoutes.MINE) { TvMineScreen() }
+        composable(TvRoutes.TVBOX) { TvTvBoxScreen() }
+        composable(TvRoutes.TVBOX_CONFIG) { TvTvBoxConfigScreen() }
+        composable(TvRoutes.CONTENT_FILTER) { TvContentFilterScreen() }
+        composable(TvRoutes.LICENSES) { TvLicensesScreen() }
         composable(TvRoutes.HISTORY) { TvHistoryScreen() }
         composable(TvRoutes.FAVORITES) { TvFavoritesScreen() }
         composable(TvRoutes.SOURCES) { TvSourcesScreen() }

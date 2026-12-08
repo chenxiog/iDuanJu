@@ -7,6 +7,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
+import app.iduanju.core.cms.CMSCategory
 import app.iduanju.core.cms.CMSSite
 import app.iduanju.plugin.PluginStore
 import app.iduanju.ui.home.BoardSpec
@@ -109,7 +110,7 @@ private fun pageOf(ref: HomePageRef, feed: HomeFeedState): TvHomePage? {
     if (ref.key in SKIPPED_SOURCES) return null
     val target = ref.target
     return when (target) {
-        is CMSSite -> TvHomePage(ref.key, ref.label, emptyList(), ref = ref, isUnsupported = true)
+        is CMSSite -> cmsHomePage(ref.key, ref.label, target, ref)
         is PluginStore.Installed -> {
             val tabs = tabsOf(ref, feed)
             val categories = app.iduanju.ui.home.PluginEditorialCache.categories[target.id]
@@ -123,6 +124,16 @@ private fun pageOf(ref: HomePageRef, feed: HomeFeedState): TvHomePage? {
         is HomeSource -> TvHomePage(ref.key, ref.label, tabsOf(ref, feed), ref = ref)
         else -> null
     }
+}
+
+/** 采集站首页：最新加上各分类，每个子榜一张货架。 */
+internal fun cmsHomePage(key: String, label: String, site: CMSSite, ref: HomePageRef): TvHomePage {
+    val cats = listOf(CMSCategory("", "最新")) + site.categories
+    val tabs = cats.map { cat ->
+        val board = TvHomeBoard("cms:${site.key}:${cat.id}", cat.name)
+        TvHomeTab("cms:${site.key}:tab:${cat.id}", cat.name, listOf(board))
+    }
+    return TvHomePage(key, label, tabs, ref = ref)
 }
 
 private fun tabsOf(ref: HomePageRef, feed: HomeFeedState): List<TvHomeTab> =

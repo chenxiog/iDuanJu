@@ -20,6 +20,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.text.font.FontWeight
+import app.iduanju.core.cms.CMSSite
+import app.iduanju.core.cms.MacCMS
 import app.iduanju.plugin.PluginStore
 import app.iduanju.ui.home.BoardCache
 import app.iduanju.ui.home.HomeCacheRevision
@@ -65,11 +67,26 @@ internal fun HomeBoardLoaders(feed: HomeFeedState, context: TvHomeContext): Bool
     }
     if (firstBoard == null) return plugin != null && !bootstrapComplete && !PluginEditorialCache.categories.containsKey(plugin.id)
     if (BoardCache.items.containsKey(firstBoard.id) || BoardCache.failed.containsKey(firstBoard.id)) return false
-    return firstBoard.spec != null || (firstBoard.fixtureId != null && !firstBoardLoadReturned)
+    val cms = page.ref?.target is CMSSite
+    return firstBoard.spec != null || (firstBoard.fixtureId != null && !firstBoardLoadReturned) || (cms && !firstBoardLoadReturned)
 }
 
 private suspend fun loadBoard(feed: HomeFeedState, page: TvHomePage, board: TvHomeBoard) {
     board.spec?.let { feed.loadBoard(it); return }
+    val site = page.ref?.target as? CMSSite
+    if (site != null) {
+        if (BoardCache.items.containsKey(board.id)) return
+        val categoryId = board.id.removePrefix("cms:${site.key}:")
+        val items = try {
+            withContext(Dispatchers.IO) { MacCMS.list(site, categoryId, 1).items }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            emptyList()
+        }
+        BoardCache.seed(board.id, items)
+        return
+    }
     val source = page.fixture ?: return
     val fixtureId = board.fixtureId ?: return
     if (BoardCache.items.containsKey(board.id)) return
@@ -122,14 +139,6 @@ fun HomeEmptyState(onInstall: () -> Unit) {
             message = "App 保持纯净，不内置任何片源。请前往片源管理导入插件包或添加订阅。",
             action = Triple("前往安装插件", "home:empty:install", onInstall),
         )
-    }
-}
-
-/** 采集站 / 黄果等暂无电视货架的页面。 */
-@Composable
-fun HomeUnsupportedPage(label: String) {
-    Box(Modifier.fillMaxWidth().padding(top = TvDimens.spaceXxl)) {
-        TvEmptyState(title = "「$label」暂无电视端首页货架", message = "请到「找剧」或「搜索」浏览这个片源")
     }
 }
 

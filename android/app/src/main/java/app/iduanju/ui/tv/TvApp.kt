@@ -35,6 +35,7 @@ import androidx.compose.ui.unit.sp
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import app.iduanju.IdjApp
 import app.iduanju.ui.components.LocalReduceMotion
 import app.iduanju.ui.components.rememberSystemReduceMotion
 import app.iduanju.ui.tv.components.LocalTvOverlayHost
@@ -79,6 +80,16 @@ fun TvApp(activity: TvActivity) {
     SideEffect { activity.onBackKey = { dispatcher.preview(it, back) } }
     DisposableEffect(activity) { onDispose { activity.onBackKey = null } }
     LaunchedEffect(tab.route) { exit.reset() }
+    val showTvBox = IdjApp.instance.settings.showTVBoxTab
+    LaunchedEffect(showTvBox, tab.route) {
+        if (showTvBox) return@LaunchedEffect
+        if (tab.route != TvRoutes.TVBOX && tab.route != TvRoutes.TVBOX_CONFIG) return@LaunchedEffect
+        nav.navigate(TvRoutes.HOME) {
+            popUpTo(nav.graph.startDestinationId) { saveState = true }
+            launchSingleTop = true
+            restoreState = true
+        }
+    }
     TvAppShell(TvAppModel(registry, hooks, overlays, toast, nav, tab.current, tab.isAtRoot, dispatcher, back))
     // 在 NavHost 之后注册，系统返回也先处理弹层和当前页。
     BackHandler(onBack = back)
