@@ -1,29 +1,85 @@
 name: release iOS and Android
 
-# Dispatch an existing release tag to build an unsigned iOS IPA and a signed Android APK
-# in parallel, verify signatures/manifests/checksums, and publish GitHub Releases
-# (the given tag for iOS, plus a companion *-android tag for the Android in-app updater).
+# Manually build an unsigned iOS IPA and a signed Android APK.
+# Leave the tag input empty to build the branch selected in "Run workflow" and upload
+# artifacts only. Enter a tag that is already pushed (for example v1.0.18-release) to
+# build that tag, verify it, and publish GitHub Releases (that tag for iOS, plus a
+# companion *-android tag for the Android in-app updater).
 # Pushing v* still runs release-on-tag.yml, which also builds macOS and Windows.
 # This workflow is dispatch-only so the two publishers do not race on the same tag.
 on:
   workflow_dispatch:
     inputs:
       tag:
-        description: Release tag already pushed to the repository (e.g. v1.5b15-novel-ui)
-        required: true
+        description: 已推送的 tag 或分支。留空则构建上方选中的分支，只上传 IPA/APK，不发布 Release。
+        required: false
+        default: ''
 
 permissions:
   contents: write
 
 jobs:
+  resolve:
+    name: resolve ref
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      ref: ${{ steps.pick.outputs.ref }}
+      tag: ${{ steps.pick.outputs.tag }}
+      publish: ${{ steps.pick.outputs.publish }}
+    steps:
+      - name: Resolve checkout ref
+        id: pick
+        env:
+          INPUT_TAG: ${{ inputs.tag }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag=$(printf '%s' "$INPUT_TAG" | tr -d '[:space:]')
+          if [ -z "$tag" ]; then
+            echo "ref=${GITHUB_REF}" >> "$GITHUB_OUTPUT"
+            echo "tag=" >> "$GITHUB_OUTPUT"
+            echo "publish=false" >> "$GITHUB_OUTPUT"
+            echo "No tag given. Building ${GITHUB_REF} and uploading artifacts only."
+            exit 0
+          fi
+          if ! printf '%s' "$tag" | grep -Eq '^[A-Za-z0-9._/-]+$'; then
+            echo "::error::tag 或分支名无效: ${tag}"
+            exit 1
+          fi
+          case "$tag" in
+            -*|..|*..*|*//*|*/)
+              echo "::error::tag 或分支名无效: ${tag}"
+              exit 1
+              ;;
+          esac
+          if gh api "repos/${GITHUB_REPOSITORY}/git/ref/tags/${tag}" >/dev/null 2>&1; then
+            kind=tags
+          elif gh api "repos/${GITHUB_REPOSITORY}/git/ref/heads/${tag}" >/dev/null 2>&1; then
+            kind=heads
+          else
+            echo "::error::仓库里没有 tag 或分支 ${tag}。留空可构建 Run workflow 时选中的分支；要发布请先推送 tag，例如 v1.0.19-release。"
+            exit 1
+          fi
+          echo "ref=refs/${kind}/${tag}" >> "$GITHUB_OUTPUT"
+          echo "tag=${tag}" >> "$GITHUB_OUTPUT"
+          if [ "$kind" = tags ] && printf '%s' "$tag" | grep -Eq '^v[0-9]' && ! printf '%s' "$tag" | grep -Eq -- '-android$'; then
+            echo "publish=true" >> "$GITHUB_OUTPUT"
+            echo "Building refs/tags/${tag} and publishing releases."
+          else
+            echo "publish=false" >> "$GITHUB_OUTPUT"
+            echo "Building refs/${kind}/${tag} and uploading artifacts only."
+          fi
+
   ios:
     name: build unsigned iOS IPA
+    needs: resolve
     runs-on: macos-15
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ inputs.tag }}
+          ref: ${{ needs.resolve.outputs.ref }}
       - uses: maxim-lobanov/setup-xcode@v1
         with:
           xcode-version: latest-stable
@@ -65,12 +121,13 @@ jobs:
 
   apk:
     name: build release Android APK
+    needs: resolve
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ inputs.tag }}
+          ref: ${{ needs.resolve.outputs.ref }}
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -109,17 +166,18 @@ jobs:
 
   publish:
     name: verify and publish GitHub Releases
-    needs: [ios, apk]
+    needs: [resolve, ios, apk]
+    if: needs.resolve.outputs.publish == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     env:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
-      PUSHED_TAG: ${{ inputs.tag }}
+      PUSHED_TAG: ${{ needs.resolve.outputs.tag }}
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ inputs.tag }}
+          ref: ${{ needs.resolve.outputs.ref }}
           fetch-depth: 0
       - uses: actions/download-artifact@v4
         with:
